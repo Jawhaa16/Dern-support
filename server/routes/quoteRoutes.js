@@ -14,13 +14,20 @@ router.get('/',(req,res)=>{
 });
 router.get('/request/:requestId',(req,res)=>{
   const request=db.prepare('SELECT id,customer_id,request_number FROM support_requests WHERE id=?').get(req.params.requestId);if(!request)return res.status(404).json({success:false,message:'Support request not found'});
-  if(['individual','business'].includes(req.user.role)){const customer=db.prepare('SELECT id FROM customers WHERE user_id=?').get(req.user.id);if(customer?.id!==request.customer_id)return res.status(403).json({success:false,message:'Access denied'}});
+  if(['individual','business'].includes(req.user.role)){
+    const customer=db.prepare('SELECT id FROM customers WHERE user_id=?').get(req.user.id);
+    if(customer?.id!==request.customer_id) return res.status(403).json({success:false,message:'Access denied'});
+  }
   const job=db.prepare('SELECT id FROM jobs WHERE request_id=?').get(request.id);const rows=job?db.prepare('SELECT * FROM quotes WHERE job_id=? ORDER BY version_number DESC').all(job.id):[];
   res.json({success:true,data:rows.map(q=>quoteWithItems(q.id))});
 });
 router.get('/:id',(req,res)=>{
   const quote=quoteWithItems(req.params.id);if(!quote)return res.status(404).json({success:false,message:'Quotation not found'});
-  const owner=db.prepare(`SELECT r.customer_id FROM jobs j JOIN support_requests r ON r.id=j.request_id WHERE j.id=?`).get(quote.job_id);if(['individual','business'].includes(req.user.role)){const customer=db.prepare('SELECT id FROM customers WHERE user_id=?').get(req.user.id);if(customer?.id!==owner?.customer_id)return res.status(403).json({success:false,message:'Access denied'}});
+  const owner=db.prepare(`SELECT r.customer_id FROM jobs j JOIN support_requests r ON r.id=j.request_id WHERE j.id=?`).get(quote.job_id);
+  if(['individual','business'].includes(req.user.role)){
+    const customer=db.prepare('SELECT id FROM customers WHERE user_id=?').get(req.user.id);
+    if(customer?.id!==owner?.customer_id) return res.status(403).json({success:false,message:'Access denied'});
+  }
   res.json({success:true,data:quote});
 });
 router.post('/',roleRequired('technician','manager'),(req,res,next)=>{
@@ -50,7 +57,12 @@ router.put('/:id',roleRequired('technician','manager'),(req,res,next)=>{
 router.post('/:id/send',roleRequired('technician','manager'),(req,res)=>{const quote=db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);if(!quote)return res.status(404).json({success:false,message:'Quotation not found'});if(!['Draft','Sent'].includes(quote.status))return res.status(409).json({success:false,message:'Quotation cannot be sent'});db.prepare("UPDATE quotes SET status='Sent',issued_at=datetime('now') WHERE id=?").run(quote.id);const customer=db.prepare(`SELECT c.user_id FROM jobs j JOIN support_requests r ON r.id=j.request_id JOIN customers c ON c.id=r.customer_id WHERE j.id=?`).get(quote.job_id);if(customer)db.prepare('INSERT INTO notifications(user_id,title,message) VALUES (?,?,?)').run(customer.user_id,'Quotation Sent','A repair quotation is ready for your review.');res.json({success:true,message:'Quotation sent'})});
 router.post('/:id/approve',(req,res,next)=>{
   try{const quote=db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);if(!quote)return res.status(404).json({success:false,message:'Quotation not found'});if(quote.status!=='Sent')return res.status(409).json({success:false,message:'Only sent quotations can be approved'});
-    const owner=db.prepare(`SELECT r.customer_id,r.request_number,c.user_id FROM jobs j JOIN support_requests r ON r.id=j.request_id JOIN customers c ON c.id=r.customer_id WHERE j.id=?`).get(quote.job_id);if(!owner)return res.status(404).json({success:false,message:'Request owner not found'});if(['individual','business'].includes(req.user.role)){const customer=db.prepare('SELECT id FROM customers WHERE user_id=?').get(req.user.id);if(customer?.id!==owner.customer_id)return res.status(403).json({success:false,message:'Access denied'}});
+    const owner=db.prepare(`SELECT r.customer_id,r.request_number,c.user_id FROM jobs j JOIN support_requests r ON r.id=j.request_id JOIN customers c ON c.id=r.customer_id WHERE j.id=?`).get(quote.job_id);
+    if(!owner)return res.status(404).json({success:false,message:'Request owner not found'});
+    if(['individual','business'].includes(req.user.role)){
+      const customer=db.prepare('SELECT id FROM customers WHERE user_id=?').get(req.user.id);
+      if(customer?.id!==owner.customer_id) return res.status(403).json({success:false,message:'Access denied'});
+    }
     const latest=db.prepare('SELECT id FROM quotes WHERE job_id=? ORDER BY version_number DESC LIMIT 1').get(quote.job_id);if(latest.id!==quote.id)return res.status(409).json({success:false,message:'This quotation is outdated'});
     const approve=db.transaction(()=>{
       const items=db.prepare('SELECT * FROM quote_items WHERE quote_id=?').all(quote.id);for(const item of items){const reserved=db.prepare("SELECT COALESCE(SUM(quantity),0) total FROM job_parts WHERE part_id=? AND status='reserved'").get(item.part_id).total;const part=db.prepare('SELECT physical_stock FROM parts WHERE id=?').get(item.part_id);if(reserved+item.quantity>part.physical_stock)throw Object.assign(new Error(`Not enough stock for ${item.description}`),{status:409});}

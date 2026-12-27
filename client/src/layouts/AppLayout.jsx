@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext.jsx'
 import {
   Bell, ChevronDown, LayoutDashboard, Wrench, ClipboardList, BookOpen,
   Package, BarChart3, MessageSquare, CalendarDays, LogOut, Menu, X, MonitorCog,
@@ -42,6 +43,7 @@ export function AppLayout({ title, role = 'customer', children }) {
   const [open, setOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const navigate = useNavigate()
+  const { user, logout } = useAuth()
   const links = navByRole[role]
 
   return (
@@ -55,7 +57,7 @@ export function AppLayout({ title, role = 'customer', children }) {
             </NavLink>
           ))}
         </nav>
-        <button className="side-logout" onClick={() => navigate('/login')}><LogOut size={20} />Гарах</button>
+        <button className="side-logout" onClick={async () => { await logout(); navigate('/login') }}><LogOut size={20} />Гарах</button>
       </aside>
       {open && <button className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setOpen(false)} />}
       <main className="main-area">
@@ -68,15 +70,12 @@ export function AppLayout({ title, role = 'customer', children }) {
             <button className="icon-button notification-button" aria-label="Мэдэгдэл"><Bell /><span /></button>
             <div className="profile-wrap">
               <button className="profile-button" onClick={() => setProfileOpen(!profileOpen)} aria-expanded={profileOpen}>
-                <span className="avatar">BA</span><span className="profile-name">Bold-Ariun</span><ChevronDown size={17} />
+                <span className="avatar">{(user?.fullName || 'User').split(' ').map(part => part[0]).join('').slice(0,2).toUpperCase()}</span><span className="profile-name">{user?.fullName || 'User'}</span><ChevronDown size={17} />
               </button>
               {profileOpen && (
                 <div className="profile-menu">
-                  <strong>Интерфейс харах</strong>
-                  <button onClick={() => navigate('/customer/dashboard')}>Үйлчлүүлэгч</button>
-                  <button onClick={() => navigate('/technician/dashboard')}>Техникч</button>
-                  <button onClick={() => navigate('/inventory')}>Бараа материал</button>
-                  <button onClick={() => navigate('/manager/dashboard')}>Менежер</button>
+                  <strong>{user?.role || 'Account'}</strong>
+                  <button onClick={async () => { await logout(); navigate('/login') }}>Sign out</button>
                 </div>
               )}
             </div>

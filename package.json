@@ -1,0 +1,14 @@
+{
+  "name": "dern-support-full-stack",
+  "private": true,
+  "scripts": {
+    "setup": "npm install && npm --prefix client install && npm --prefix server install && npm --prefix server run db:init && npm --prefix server run db:seed",
+    "dev": "concurrently -k \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "build": "npm --prefix client run build",
+    "db:init": "npm --prefix server run db:init",
+    "db:seed": "npm --prefix server run db:seed"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

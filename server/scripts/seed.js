@@ -139,7 +139,8 @@ const seed = db.transaction(() => {
     const completed = i > 14;
     const status = i === 2 ? 'Awaiting Approval' : (completed ? 'Completed' : (i % 4 === 0 ? 'In Repair' : 'Diagnosing'));
     const diagnosis = i === 2 ? 'Storage device failure' : (i % 4 === 0 ? 'Memory module failure' : 'Hardware fault identified');
-    const jobId = insertJob.run(requestId, technicianId, appointment ? appointment.id : null,
+    const existingJob = db.prepare('SELECT id FROM jobs WHERE request_id=?').get(requestId);
+    const jobId = existingJob ? existingJob.id : insertJob.run(requestId, technicianId, appointment ? appointment.id : null,
       i % 9 === 0 ? 'Urgent' : (i % 5 === 0 ? 'High' : 'Medium'), diagnosis,
       'Diagnosis and repair steps recorded.', status, completed ? addDays(-i) : null,
       completed ? addDays(-i + 3) : null, addDays(-i), addDays(-i)).lastInsertRowid;
@@ -207,6 +208,20 @@ const seed = db.transaction(() => {
     const requestId = requestIds[requestNumber];
     if (requestId) requestHistory.run(requestId, null, 'Submitted', managerId, 'Support request submitted.', addDays(-i));
   }
+
+  for (const partDefinition of partDefinitions) {
+    const part = db.prepare('SELECT id FROM parts WHERE sku=?').get(partDefinition[0]);
+    if (part && db.prepare('SELECT id FROM stock_movements WHERE part_id=? AND movement_type=? LIMIT 1').get(part.id, 'receive') === undefined) {
+      db.prepare(`INSERT INTO stock_movements(part_id,movement_type,quantity,reason,performed_by,created_at)
+        VALUES (?,?,?,?,?,?)`).run(part.id, 'receive', partDefinition[5] || 1, 'Initial seeded stock', managerId, addDays(-30));
+    }
+  }
+
+  const firstArticles = db.prepare('SELECT id FROM articles ORDER BY id LIMIT 5').all();
+  firstArticles.forEach((article, i) => {
+    db.prepare('INSERT OR IGNORE INTO article_feedback(article_id,user_id,is_helpful) VALUES (?,?,?)')
+      .run(article.id, i % 2 ? individualId : businessId, i % 4 === 0 ? 0 : 1);
+  });
 
   db.prepare(`INSERT OR IGNORE INTO notifications(user_id,title,message,is_read,created_at)
     VALUES (?,?,?,?,?)`).run(specialCustomerId, 'Quotation Ready', 'A quotation is ready for repair request DS-1042.', 0, addDays(-1));
