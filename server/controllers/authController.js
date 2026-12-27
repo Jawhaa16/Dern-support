@@ -28,7 +28,7 @@ exports.register = (req, res, next) => {
     if (customerType === 'individual' && (!fullName || !phone)) return res.status(422).json({ success:false, message:'Full name and phone number are required' });
     if (customerType === 'business' && (!companyName || !contactPerson || !address)) return res.status(422).json({ success:false, message:'Company name, contact person and address are required' });
 
-    if (db.prepare('SELECT id FROM users WHERE email = ?').get(email.trim().toLower()) return res.status(409).json({ success:false, message:'Email address is already registered' });
+    if (db.prepare('SELECT id FROM users WHERE email = ?').get(email.trim().toLowerCase())) return res.status(409).json({ success:false, message:'Email address is already registered' });
 
     const transaction = db.transaction(() => {
       const passwordHash = bcrypt.hashSync(password, 10);
