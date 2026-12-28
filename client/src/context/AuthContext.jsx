@@ -23,6 +23,7 @@ export function AuthProvider({ children }) {
   useEffect(() => { refreshUser(); }, []);
 
   const login = async (credentials) => {
+    document.cookie = 'csrfToken=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/';
     const response = await authService.login(credentials);
     setUser(response.data);
     return response.data;

@@ -22,6 +22,7 @@ app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHe
 app.use((req, res, next) => {
   const unsafe = ['POST','PUT','PATCH','DELETE'].includes(req.method);
   if (!unsafe) return next();
+  if (req.originalUrl === '/api/auth/login' || req.originalUrl === '/api/auth/register') return next();
   const origin = req.get('origin');
   if (origin && origin !== clientUrl) return res.status(403).json({ success:false, message:'Cross-origin request rejected' });
   const csrfCookie = req.cookies?.csrfToken;

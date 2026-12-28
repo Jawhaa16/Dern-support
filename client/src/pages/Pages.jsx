@@ -10,6 +10,7 @@ import {
 import { AppLayout, Logo } from '../layouts/AppLayout'
 import { useAuth } from '../context/AuthContext.jsx'
 import { requestService } from '../services/requestService.js'
+import { appointmentService } from '../services/appointmentService.js'
 import { quoteService } from '../services/quoteService.js'
 import { jobService } from '../services/jobService.js'
 import { inventoryService } from '../services/inventoryService.js'
@@ -122,34 +123,64 @@ function StatusBadge({status}) { const normalized=status.toLowerCase(); const cl
 
 export function SupportRequest() {
   const navigate = useNavigate()
-  const [method,setMethod]=useState('branch_dropoff')
-  const [slot,setSlot]=useState('10:30 AM')
-  const slots=['09:00 AM','10:30 AM','12:00 PM','02:30 PM','04:00 PM']
+  const { user } = useAuth()
+  const isBusiness = user?.role === 'business'
+  const tomorrow = new Date()
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  const dateValue = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  const [method,setMethod]=useState(isBusiness ? 'onsite' : 'branch_dropoff')
+  const [slot,setSlot]=useState('10:30')
+  const [appointmentDate,setAppointmentDate]=useState(dateValue(tomorrow))
+  const [form,setForm]=useState({deviceType:'Laptop',manufacturer:'',model:'',operatingSystem:'Windows 11',problemCategory:'Hardware Failure',problemDescription:'',troubleshootingSteps:'',branch:'Улаанбаатар төв салбар',address:'',district:'Сүхбаатар'})
+  const [isSubmitting,setIsSubmitting]=useState(false)
   const [successMessage,setSuccessMessage]=useState('')
   const [errorMessage,setErrorMessage]=useState('')
+  const slots=['09:00','10:30','12:00','14:30','16:00']
+  const setField=(name,value)=>setForm(current=>({...current,[name]:value}))
   const submitRequest = async () => {
     setErrorMessage(''); setSuccessMessage('')
+    if(!form.deviceType||!form.problemCategory||!form.problemDescription.trim()){
+      setErrorMessage('Төхөөрөмжийн төрөл болон асуудлын тайлбарыг заавал бөглөнө үү.')
+      return
+    }
+    setIsSubmitting(true)
     try {
-      const serviceMethod = method === 'onsite' ? 'onsite' : method === 'courier' ? 'courier' : 'branch_dropoff'
       const response = await requestService.create({
-        deviceType:'Laptop', manufacturer:'Dell', model:'Latitude 7440', operatingSystem:'Windows 11',
-        problemCategory:'Hardware Failure', problemDescription:'I had access to my laptop but it freezes when opening files.',
-        troubleshootingSteps:'Restarted the laptop and checked external devices.', serviceMethod,
-        branch:serviceMethod==='branch_dropoff'?'Central Ulaanbaatar Branch':null,
-        deliveryAddress:serviceMethod==='courier'?'123 Peace Avenue, Ulaanbaatar':null,
-        businessAddress:serviceMethod==='onsite'?'Mongol Tech LLC, Chingeltei District':null,
-        district:'Sukhbaatar', priority:'Medium'
+        deviceType:form.deviceType,
+        manufacturer:form.manufacturer,
+        model:form.model,
+        operatingSystem:form.operatingSystem,
+        problemCategory:form.problemCategory,
+        problemDescription:form.problemDescription.trim(),
+        troubleshootingSteps:form.troubleshootingSteps.trim(),
+        serviceMethod:method,
+        branch:method==='branch_dropoff'?form.branch:null,
+        deliveryAddress:method==='courier'?form.address:null,
+        businessAddress:method==='onsite'?form.address:null,
+        district:form.district,
+        priority:'Medium'
       })
-      setSuccessMessage(`Request ${response.data.requestNumber} created successfully.`)
-      setTimeout(() => navigate('/customer/repairs'),600)
-    } catch (error) { setErrorMessage(error.message || 'Unable to create support request') }
+      const [hours,minutes]=slot.split(':').map(Number)
+      const start=new Date(`${appointmentDate}T00:00:00`)
+      start.setHours(hours,minutes,0,0)
+      const end=new Date(start.getTime()+90*60*1000)
+      try {
+        await appointmentService.create({requestId:response.data.id,startTime:start.toISOString(),endTime:end.toISOString(),location:method==='branch_dropoff'?form.branch:form.address})
+        setSuccessMessage(`${response.data.requestNumber} хүсэлт болон цаг авалт амжилттай хадгалагдлаа.`)
+      } catch (appointmentError) {
+        setSuccessMessage(`${response.data.requestNumber} хүсэлт хадгалагдлаа. Цаг авалт баталгаажаагүй: ${appointmentError.message || 'алдаа гарлаа'}`)
+      }
+      window.setTimeout(() => navigate('/customer/repairs'),900)
+    } catch (error) {
+      setErrorMessage(error.message || 'Хүсэлт илгээж чадсангүй. Серверийн холболтоо шалгана уу.')
+    } finally { setIsSubmitting(false) }
   }
   return <AppLayout title="Шинэ дэмжлэгийн хүсэлт"><div className="request-layout"><section className="request-form">
-    <section className="panel"><div className="panel-header"><div><h3>Төхөөрөмжийн мэдээлэл</h3><p>Юу засварлах ёстойг хэлнэ үү</p></div></div><div className="form-grid"><label>Төхөөрөмжийн төрөл<select><option>Ширээний компьютер</option><option>Зөөврийн компьютер</option><option>Принтер</option><option>Сүлжээний төхөөрөмж</option></select></label><label>Үйлдвэрлэгч<input defaultValue="Dell" /></label><label>Төхөөрөмжийн загвар<input placeholder="Latitude 7440" /></label><label>Үйлдлийн систем<select><option>Windows 11</option><option>Windows 10</option><option>macOS</option><option>Linux</option></select></label></div></section>
-    <section className="panel"><div className="panel-header"><h3>Асуудлын дэлгэрэнгүй</h3></div><label>Асуудлын ангилал<select><option>Техникийн эвдрэл</option><option>Програмын асуудал</option><option>Сүлжээ</option><option>Үйлдлийн систем</option></select></label><label>Асуудлын тайлбар<textarea rows="4" defaultValue="Их хэмжээний файлыг нээхэд компьютер гацаж, хариу өгөхгүй болдог." /></label><label>Өмнө нь хийсэн шалгалт<textarea rows="3" placeholder="Describe any steps you have tried" /></label></section>
-    <section className="panel"><div className="panel-header"><h3>Үйлчилгээний арга</h3></div><div className="method-grid"><button className={method==='branch_dropoff'?'active':''} onClick={()=>setMethod('branch_dropoff')}><MapPin/><strong>Салбарт өгч засуулах</strong><span>Төхөөрөмжөө салбарт авчирна</span></button><button className={method==='courier'?'active':''} onClick={()=>setMethod('courier')}><Truck/><strong>Шуудангаар илгээх</strong><span>Бид хүлээн авахыг зохион байгуулна</span></button><button className={method==='onsite'?'active':''} onClick={()=>setMethod('onsite')}><Building2/><strong>Газарт үзүүлэх дэмжлэг</strong><span>Байгууллагын хэрэглэгчид</span></button></div>{method==='branch_dropoff'&&<label>Branch selection<select><option>Улаанбаатар төв салбар</option><option>Баянзүрх салбар</option></select></label>}{method==='courier'&&<label>Delivery Address<input defaultValue="123 Peace Avenue, Ulaanbaatar" /></label>}{method==='onsite'&&<label>Business Address<input defaultValue="Mongol Tech LLC, Chingeltei District" /></label>}</section>
-    <section className="panel"><div className="panel-header"><h3>Сонгосон цаг авалт</h3></div><div className="date-strip">{['Дав 28','Мяг 29','Лха 30','Пүр 31','Баа 01'].map((d,i)=><button className={i===1?'active':''} key={d}>{d}</button>)}</div><div className="slot-grid">{slots.map(s=><button className={slot===s?'active':''} key={s} onClick={()=>setSlot(s)}>{s}</button>)}</div><div className="form-grid"><label>Contact Name<input defaultValue="Bold Ariun" /></label><label>Phone Number<input defaultValue="+976 9911 2233" /></label></div></section>
-  </section><aside className="request-summary"><section className="panel sticky"><div className="panel-header"><h3>Хүсэлтийн хураангуй</h3></div><dl><div><dt>Device</dt><dd>Dell Latitude 7440</dd></div><div><dt>Problem</dt><dd>Hardware Failure</dd></div><div><dt>Service</dt><dd>{method==='branch_dropoff'? 'Branch Drop-off':method==='courier'? 'Courier Delivery':'On-site Support'}</dd></div><div><dt>Appointment</dt><dd>Tue 29 · {slot}</dd></div></dl>{errorMessage&&<p className="form-error">{errorMessage}</p>}{successMessage&&<p className="success-message">{successMessage}</p>}<button className="secondary-button full">Цуцлах</button><button className="primary-button full" onClick={submitRequest}>Хүсэлт илгээх</button></section></aside></div></AppLayout>
+    <section className="panel"><div className="panel-header"><div><h3>Төхөөрөмжийн мэдээлэл</h3><p>Юу засварлах ёстойг хэлнэ үү</p></div></div><div className="form-grid"><label>Төхөөрөмжийн төрөл<select value={form.deviceType} onChange={e=>setField('deviceType',e.target.value)}><option value="Laptop">Зөөврийн компьютер</option><option value="Desktop Computer">Ширээний компьютер</option><option value="Printer">Принтер</option><option value="Network Device">Сүлжээний төхөөрөмж</option></select></label><label>Үйлдвэрлэгч<input value={form.manufacturer} onChange={e=>setField('manufacturer',e.target.value)} placeholder="Жишээ: Dell" /></label><label>Төхөөрөмжийн загвар<input value={form.model} onChange={e=>setField('model',e.target.value)} placeholder="Жишээ: Latitude 7440" /></label><label>Үйлдлийн систем<select value={form.operatingSystem} onChange={e=>setField('operatingSystem',e.target.value)}><option>Windows 11</option><option>Windows 10</option><option>macOS</option><option>Linux</option></select></label></div></section>
+    <section className="panel"><div className="panel-header"><h3>Асуудлын дэлгэрэнгүй</h3></div><label>Асуудлын ангилал<select value={form.problemCategory} onChange={e=>setField('problemCategory',e.target.value)}><option value="Hardware Failure">Техникийн эвдрэл</option><option value="Software Issue">Програмын асуудал</option><option value="Network">Сүлжээ</option><option value="Operating System">Үйлдлийн систем</option></select></label><label>Асуудлын тайлбар<textarea rows="4" value={form.problemDescription} onChange={e=>setField('problemDescription',e.target.value)} placeholder="Асуудлаа дэлгэрэнгүй тайлбарлана уу" required /></label><label>Өмнө нь хийсэн шалгалт<textarea rows="3" value={form.troubleshootingSteps} onChange={e=>setField('troubleshootingSteps',e.target.value)} placeholder="Өмнө нь хийж үзсэн алхмуудаа бичнэ үү" /></label></section>
+    <section className="panel"><div className="panel-header"><h3>Үйлчилгээний арга</h3></div><div className="method-grid">{!isBusiness&&<><button type="button" className={method==='branch_dropoff'?'active':''} onClick={()=>setMethod('branch_dropoff')}><MapPin/><strong>Салбарт өгч засуулах</strong><span>Төхөөрөмжөө салбарт авчирна</span></button><button type="button" className={method==='courier'?'active':''} onClick={()=>setMethod('courier')}><Truck/><strong>Шуудангаар илгээх</strong><span>Бид хүлээн авахыг зохион байгуулна</span></button></>}<button type="button" className={method==='onsite'?'active':''} onClick={()=>setMethod('onsite')}><Building2/><strong>Газарт үзүүлэх дэмжлэг</strong><span>Байгууллагын хэрэглэгчид</span></button></div>{method==='branch_dropoff'&&<label>Салбар сонгох<select value={form.branch} onChange={e=>setField('branch',e.target.value)}><option value="Улаанбаатар төв салбар">Улаанбаатар төв салбар</option><option value="Баянзүрх салбар">Баянзүрх салбар</option></select></label>}{(method==='courier'||method==='onsite')&&<><label>{method==='courier'?'Хүргэлтийн хаяг':'Байгууллагын хаяг'}<input value={form.address} onChange={e=>setField('address',e.target.value)} placeholder="Дүүрэг, хороо, гудамж, байр" /></label><label>Дүүрэг<input value={form.district} onChange={e=>setField('district',e.target.value)} placeholder="Дүүргийн нэр" /></label></>}</section>
+    <section className="panel"><div className="panel-header"><h3>Цаг авах</h3></div><label>Өдөр сонгох<input type="date" min={dateValue(new Date())} value={appointmentDate} onChange={e=>setAppointmentDate(e.target.value)} /></label><div className="slot-grid">{slots.map(s=><button type="button" className={slot===s?'active':''} key={s} onClick={()=>setSlot(s)}>{s}</button>)}</div><p className="muted">Цагийн бүс: Улаанбаатар · Үйлчлэх хугацаа: 90 минут</p></section>
+  </section><aside className="request-summary"><section className="panel sticky"><div className="panel-header"><h3>Хүсэлтийн хураангуй</h3></div><dl><div><dt>Төхөөрөмж</dt><dd>{[form.manufacturer,form.model].filter(Boolean).join(' ')||form.deviceType}</dd></div><div><dt>Асуудал</dt><dd>{form.problemCategory}</dd></div><div><dt>Үйлчилгээ</dt><dd>{method==='branch_dropoff'?'Салбарт өгөх':method==='courier'?'Хүргэлтээр':'Газарт очих'}</dd></div><div><dt>Цаг</dt><dd>{appointmentDate} · {slot}</dd></div></dl>{errorMessage&&<p className="form-error" role="alert">{errorMessage}</p>}{successMessage&&<p className="success-message" role="status">{successMessage}</p>}<button className="secondary-button full" onClick={()=>navigate('/customer/dashboard')}>Цуцлах</button><button className="primary-button full" disabled={isSubmitting} onClick={submitRequest}>{isSubmitting?'Илгээж байна…':'Хүсэлт илгээх'}</button></section></aside></div></AppLayout>
 }
 
 export function RepairTracking(){

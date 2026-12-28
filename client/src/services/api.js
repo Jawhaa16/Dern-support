@@ -8,7 +8,7 @@ export const api = axios.create({
 
 api.interceptors.request.use((config) => {
   const csrfCookie = document.cookie.split('; ').find((row) => row.startsWith('csrfToken='));
-  if (csrfCookie && ['post','put','patch','delete'].includes(config.method?.toLower())) {
+  if (csrfCookie && ['post','put','patch','delete'].includes(config.method?.toLowerCase())) {
     config.headers['X-CSRF-Token'] = decodeURIComponent(csrfCookie.split('=')[1]);
   }
   return config;

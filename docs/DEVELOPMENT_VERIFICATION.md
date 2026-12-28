@@ -12,6 +12,10 @@
 - Express health endpoint: returned `databaseConnected: true`.
 - Demo customer login: returned HTTP 200 and HTTP-only/JWT cookies.
 - Customer support request creation and ownership list: passed in temporary SQLite test database.
+- Browser customer login: redirected successfully to `/customer/dashboard`.
+- Browser support request workflow: `POST /api/requests` returned HTTP 201 and `POST /api/appointments` returned HTTP 201; the UI redirected to `/customer/repairs` and displayed the newly created request.
+- Live SQLite persistence check: request `DS-1309` stored the submitted Lenovo ThinkPad model and problem description; its appointment was persisted with `Pending` status.
+- Axios interceptor defect found and fixed: request method normalization used `toLower()` instead of `toLowerCase()`, which stopped mutation requests before they reached Express.
 - Wrong login: returned HTTP 401.
 - Protected `/api/parts`: returned HTTP 401 without login.
 
