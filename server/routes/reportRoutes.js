@@ -14,18 +14,20 @@ function dateFilter(query, column='created_at'){
 }
 function median(values){if(!values.length)return 0;const sorted=[...values].sort((a,b)=>a-b);const mid=Math.floor(sorted.length/2);return sorted.length%2?sorted[mid]:Math.round((sorted[mid-1]+sorted[mid])/2)}
 
-router.get('/dashboard',(req,res)=>{const d=dateFilter(req.query,'j.created_at');const count=(sql,params=[])=>db.prepare(sql).get(...params)?.total||0;
-  const totalRequests=count('SELECT COUNT(*) total FROM support_requests',[]);
-  const active=count("SELECT COUNT(*) total FROM support_requests WHERE status IN ('Submitted','Scheduled','Diagnosing','Awaiting Quote Approval','Approved','In Repair','Waiting for Parts')");
-  const completed=count("SELECT COUNT(*) total FROM support_requests WHERE status='Completed'");
-  const pending=count("SELECT COUNT(*) total FROM support_requests WHERE status='Awaiting Quote Approval'");
-  const cancelled=count("SELECT COUNT(*) total FROM support_requests WHERE status='Cancelled'");
-  const jobsCount=count('SELECT COUNT(*) total FROM jobs');
-  const completedJobs=count("SELECT COUNT(*) total FROM jobs WHERE status='Completed'");
-  const satisfaction=db.prepare('SELECT COUNT(*) total FROM feedback').get().total;const satisfied=db.prepare('SELECT COUNT(*) total FROM feedback WHERE rating>=4').get().total;
+router.get('/dashboard',(req,res)=>{const d=dateFilter(req.query,'created_at');const count=(sql,params=[])=>db.prepare(sql).get(...params)?.total||0;
+  const totalRequests=count(`SELECT COUNT(*) total FROM support_requests WHERE ${d.where}`,d.params);
+  const active=count(`SELECT COUNT(*) total FROM support_requests WHERE ${d.where} AND status IN ('Submitted','Scheduled','Diagnosing','Awaiting Quote Approval','Approved','In Repair','Waiting for Parts')`,d.params);
+  const completed=count(`SELECT COUNT(*) total FROM support_requests WHERE ${d.where} AND status='Completed'`,d.params);
+  const pending=count(`SELECT COUNT(*) total FROM support_requests WHERE ${d.where} AND status='Awaiting Quote Approval'`,d.params);
+  const cancelled=count(`SELECT COUNT(*) total FROM support_requests WHERE ${d.where} AND status='Cancelled'`,d.params);
+  const jobsCount=count(`SELECT COUNT(*) total FROM jobs WHERE ${d.where.replaceAll('created_at','jobs.created_at')}`,d.params);
+  const completedJobs=count(`SELECT COUNT(*) total FROM jobs WHERE ${d.where.replaceAll('created_at','jobs.created_at')} AND status='Completed'`,d.params);
+  const satisfactionD=dateFilter(req.query,'created_at');
+  const satisfaction=db.prepare(`SELECT COUNT(*) total FROM feedback WHERE ${satisfactionD.where}`).get(...satisfactionD.params).total;
+  const satisfied=db.prepare(`SELECT COUNT(*) total FROM feedback WHERE ${satisfactionD.where} AND rating>=4`).get(...satisfactionD.params).total;
   const lowStock=db.prepare('SELECT COUNT(*) total FROM parts p WHERE p.is_active=1 AND (p.physical_stock-(SELECT COALESCE(SUM(quantity),0) FROM job_parts jp WHERE jp.part_id=p.id AND jp.status=\'reserved\'))>0 AND (p.physical_stock-(SELECT COALESCE(SUM(quantity),0) FROM job_parts jp WHERE jp.part_id=p.id AND jp.status=\'reserved\'))<p.minimum_stock').get().total;
-  const statusData=db.prepare("SELECT status name,COUNT(*) value FROM support_requests GROUP BY status ORDER BY value DESC").all();
-  const approvedValue=db.prepare("SELECT COALESCE(SUM(total_amount),0) total FROM quotes WHERE status='Approved'").get().total;
+  const statusData=db.prepare(`SELECT status name,COUNT(*) value FROM support_requests WHERE ${d.where} GROUP BY status ORDER BY value DESC`).all(...d.params);
+  const approvedValue=db.prepare(`SELECT COALESCE(SUM(total_amount),0) total FROM quotes WHERE status='Approved' AND ${d.where.replaceAll('created_at','quotes.created_at')}`).get(...d.params).total;
   const completedJobsWithTime=db.prepare("SELECT started_at,completed_at FROM jobs WHERE status='Completed' AND started_at IS NOT NULL AND completed_at IS NOT NULL").all();
   const repairDurations=completedJobsWithTime.map(row=>Math.max(0,(new Date(row.completed_at)-new Date(row.started_at))/86400000));
   const averageRepairTime=repairDurations.length?repairDurations.reduce((sum,value)=>sum+value,0)/repairDurations.length:0;
