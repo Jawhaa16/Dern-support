@@ -11,7 +11,7 @@ function getPartStatus(part, reservedStock) {
 
   if (physical === 0) return 'Out of Stock';
   if (available === 0 && reserved >= physical) return 'Fully Reserved';
-  if (available > 0 && available <= Number(part.minimum_stock || 0)) return 'Low Stock';
+  if (available > 0 && available < Number(part.minimum_stock || 0)) return 'Low Stock';
   return 'In Stock';
 }
 

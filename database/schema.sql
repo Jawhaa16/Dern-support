@@ -70,6 +70,12 @@ CREATE TABLE IF NOT EXISTS jobs (
   technician_id INTEGER,
   appointment_id INTEGER,
   priority TEXT NOT NULL DEFAULT 'Medium' CHECK(priority IN ('Low','Medium','High','Urgent')),
+  urgency INTEGER NOT NULL DEFAULT 1 CHECK(urgency BETWEEN 1 AND 3),
+  impact INTEGER NOT NULL DEFAULT 1 CHECK(impact BETWEEN 1 AND 2),
+  manual_priority_rank INTEGER,
+  priority_reason TEXT,
+  priority_updated_by INTEGER,
+  priority_updated_at TEXT,
   diagnosis TEXT,
   repair_notes TEXT,
   status TEXT NOT NULL DEFAULT 'New' CHECK(status IN ('New','Assigned','Scheduled','Diagnosing','Awaiting Parts','Awaiting Quote','Awaiting Approval','In Repair','Completed','Cancelled')),
@@ -79,7 +85,8 @@ CREATE TABLE IF NOT EXISTS jobs (
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   FOREIGN KEY(request_id) REFERENCES support_requests(id) ON DELETE RESTRICT,
   FOREIGN KEY(technician_id) REFERENCES users(id) ON DELETE SET NULL,
-  FOREIGN KEY(appointment_id) REFERENCES appointments(id) ON DELETE SET NULL
+  FOREIGN KEY(appointment_id) REFERENCES appointments(id) ON DELETE SET NULL,
+  FOREIGN KEY(priority_updated_by) REFERENCES users(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS quotes (
@@ -217,6 +224,7 @@ CREATE TABLE IF NOT EXISTS notifications (
   title TEXT NOT NULL,
   message TEXT NOT NULL,
   is_read INTEGER NOT NULL DEFAULT 0 CHECK(is_read IN (0,1)),
+  dedupe_key TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
 );
