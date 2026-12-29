@@ -1,5 +1,15 @@
 # V2 Implementation Status
 
+## Current Resume Point
+
+- V2 implementation in progress
+- Last successful build: client production build passed (2923 modules)
+- Last successful server test: 9/9 passed
+- Live health: passed
+- Live screenshots: 10 after screenshots captured
+- Lint: Oxlint exit success with React hook/ref/purity warnings remaining
+
+
 ## Baseline
 
 - V1 git working tree: clean at `main`
@@ -22,14 +32,41 @@
 
 ## Files Changed in V2 So Far
 
-- `docs/v2/STATUS.md`
+- `server/scripts/migrate-v2.js`
+- `server/utils/priority.js`
+- `server/utils/inventory.js`
+- `server/routes/jobRoutes.js`
+- `server/routes/inventoryRoutes.js`
+- `server/routes/quoteRoutes.js`
+- `server/routes/reportRoutes.js`
+- `server/tests/v2.test.js`
+- `database/schema.sql`
+- `client/src/components/PageHeader.jsx`
+- `client/src/components/StatusBadge.jsx`
+- `client/src/components/EmptyState.jsx`
+- `client/src/components/ConfirmDialog.jsx`
+- `client/src/services/usePolling.js`
+- `client/src/pages/Pages.jsx`
+- `client/src/styles/global.css`
+- `docs/v2/*`
+
+## Verified
+
+- Live migration copy passed
+- Live additive migration applied
+- Priority UT01 23 passed
+- Stock UT04 boundary tests passed
+- Customer support+appointment browser 201/201 passed
+- Technician live page 6 jobs passed
+- Manager live report data passed
+- Technician/manager 360-1440 overflow pass
+- 10 after screenshots captured
 
 ## Next Work
 
-1. Add a non-destructive migration for job scheduling fields and technician sorting fields.
-2. Create shared backend job prioritization and inventory status helpers.
-3. Replace dashboard static example content with explicit loading/empty/live states.
-4. Connect selected repair details and quotation actions to exact request IDs.
-5. Improve technician list/board synchronization and modal behavior.
-6. Add 375/768 overflow checks and responsive CSS fixes.
-7. Expand isolated SQLite and API tests.
+1. Complete quote/stock concurrent browser tests.
+2. Complete customer registration→feedback full browser workflow.
+3. Complete knowledge unresolved→support request transfer test.
+4. Complete 9-page 360/375/390/768/1024/1440 matrix.
+5. Remove remaining lint warnings and static Manager/Technician schedule blocks.
+6. Add CSV export browser verification.

@@ -15,8 +15,8 @@
 
 | ID | Нэр | Команд | Орчин | Бодитоор ажигласан үр дүн | Төлөв | Нотолгоо |
 |---|---|---|---|---|---|---|
-| V2-B01 | React build | `npm --prefix client run build` | Live workspace | 2925 modules, build pass | Тэнцсэн | Command output |
-| V2-B02 | Frontend lint | `npm --prefix client run lint` | Live workspace | Oxlint warnings, exit success; unused imports/effect warnings үлдсэн | Тэнцсэн зөвлөлттэй | Terminal lint tail |
+| V2-B01 | React build | `npm --prefix client run build` | Live workspace | 2923 modules, build pass | Тэнцсэн | Command output |
+| V2-B02 | Frontend lint | `npm --prefix client run lint` | Live workspace | Oxlint exit success; React ref/purity, exhaustive-deps, set-state-in-effect warnings үлдсэн | Тэнцсэн зөвлөлттэй | Terminal lint tail |
 | V2-B03 | Backend unit/integration | `npm --prefix server test` | Temporary SQLite + live suite | 9 tests pass, 0 fail | Тэнцсэн | Terminal test output |
 | V2-B04 | Health | `curl http://localhost:5000/api/health` | Live server | SQLite connected=true | Тэнцсэн | HTTP JSON |
 | V2-B05 | UT01 score | `npm --prefix server test` | Node unit test | urgency 3 ×4 + impact 2×3 + waiting 7 capped 5 =23 | Тэнцсэн | v2.test.js |
@@ -39,4 +39,4 @@
 | V2-E03 | CSV export browser test | UI export button бүрэн автоматаар хийгдээгүй |
 | V2-E04 | Knowledge unresolved article transfer | Article feedback API байгаа ч browser form/transfer automation бүрэн хийгдээгүй |
 | V2-E05 | Full 360/375/390/768/1024/1440 all nine pages | Technician/manager responsive automated; бүх 9 page бүрэн хэмжээгүй |
-| V2-E06 | Before screenshots | V1-ийн өмнөх screenshot file өмнө нь зөвхөн screenshot history-д байсан, before folder-д адил data/viewport-тай file бүрдүүлээгүй |
+| V2-E06 | Before screenshots | V1-ийн өмнөх screenshot file-ийг before folder-д өөрийн context-гүй хуулж байхгүй; адил data/viewport-тай before file авалгүй ажиллуулаагүй |

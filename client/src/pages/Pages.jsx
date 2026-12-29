@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import {
   Monitor, UserRound, Building2, Eye, EyeOff, Plus, Clock3, CircleDollarSign,
-  CheckCircle2, CalendarDays, Search, Filter, ArrowRight, Laptop, Truck, MapPin,
-  ShieldCheck, Cpu, Wifi, Printer, Thermometer, Keyboard, HardDrive, Code2,
+  CheckCircle2, CalendarDays, Search, ArrowRight, Laptop, Truck, MapPin,
+  ShieldCheck, Cpu, Wifi, Code2,
   Star, X, PackageCheck, PackageX, PackageOpen, AlertTriangle, MoreHorizontal,
-  ChevronRight, Bell, TrendingUp, Users, Wrench, ClipboardCheck,
+  ChevronRight, Bell, Wrench, ClipboardCheck,
 } from 'lucide-react'
 import { AppLayout, Logo } from '../layouts/AppLayout'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -16,12 +16,10 @@ import { jobService } from '../services/jobService.js'
 import { inventoryService } from '../services/inventoryService.js'
 import { articleService } from '../services/articleService.js'
 import { reportService } from '../services/reportService.js'
-import { notificationService } from '../services/notificationService.js'
 import { feedbackService } from '../services/feedbackService.js'
 import usePolling from '../services/usePolling.js'
 import PageHeader from '../components/PageHeader.jsx'
 import EmptyState from '../components/EmptyState.jsx'
-import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, PieChart, Pie, Cell,
@@ -102,10 +100,8 @@ const SummaryCard = ({ icon: Icon, label, value, tone = 'blue' }) => <div classN
 
 export function CustomerDashboard() {
   const navigate = useNavigate()
-  const { user } = useAuth()
   const [requests, setRequests] = useState([])
   const [appointments, setAppointments] = useState([])
-  const [notifications, setNotifications] = useState({ unread:0, notifications:[] })
   const [quotes, setQuotes] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -113,12 +109,11 @@ export function CustomerDashboard() {
   const refreshDashboard = async () => {
     setError('')
     try {
-      const [requestResponse, appointmentResponse, notificationResponse, quoteResponse] = await Promise.all([
-        requestService.list(), appointmentService.list(), notificationService.list(), quoteService.list()
+      const [requestResponse, appointmentResponse, quoteResponse] = await Promise.all([
+        requestService.list(), appointmentService.list(), quoteService.list()
       ])
       setRequests(requestResponse.data || [])
       setAppointments((appointmentResponse.data || []).filter(a => ['Pending','Confirmed','Rescheduled'].includes(a.status)).slice(0,1))
-      setNotifications(notificationResponse.data || { unread:0, notifications:[] })
       setQuotes(quoteResponse.data || [])
     } catch (apiError) {
       setError(apiError.message || 'Серверийн мэдээллийг ачаалж чадсангүй.')
@@ -222,7 +217,6 @@ export function RepairTracking(){
   const [selectedId,setSelectedId]=useState(null)
   const [selectedDetail,setSelectedDetail]=useState(null)
   const [history,setHistory]=useState([])
-  const [quotes,setQuotes]=useState([])
   const [selectedQuote,setSelectedQuote]=useState(null)
   const [loading,setLoading]=useState(true)
   const [message,setMessage]=useState('')
@@ -287,16 +281,13 @@ export function KnowledgeBase(){
 
 export function TechnicianDashboard(){
  const [apiJobs,setApiJobs]=useState([])
- const [loadingJobs,setLoadingJobs]=useState(true)
- const [jobError,setJobError]=useState('')
+
  const refreshJobs=async()=>{
-   setJobError('')
-   try{const response=await jobService.myJobs();setApiJobs(response.data||[])}catch(error){setJobError(error.message||'Ажлын мэдээлэл ачаалагдаагүй')}
-   finally{setLoadingJobs(false)}
+   try{const response=await jobService.myJobs();setApiJobs(response.data||[])}catch(error){setApiJobs([])}
  }
  useEffect(()=>{refreshJobs()},[])
  usePolling(refreshJobs,15000)
- const today=new Date().toLocaleDateString('mn-MN',{timeZone:'Asia/Ulaanbaatar'})
+
  const [modal,setModal]=useState(false)
  return <AppLayout title="Техникчийн ажлын талбар" role="technician"><div className="summary-grid"><SummaryCard icon={CalendarDays} label="Өнөөдрийн ажил" value={apiJobs.length}/><SummaryCard icon={AlertTriangle} label="Өндөр нэн тэргүүний ажил" value={apiJobs.filter(j=>j.priority==='Urgent'||j.priority==='High').length} tone="amber"/><SummaryCard icon={Wrench} label="Засварт явж буй ажил" value={apiJobs.filter(j=>['In Repair','Diagnosing','Awaiting Parts','Awaiting Approval'].includes(j.status)).length} tone="violet"/><SummaryCard icon={CheckCircle2} label="Дууссан ажил" value={apiJobs.filter(j=>j.status==='Completed').length} tone="green"/></div><div className="dashboard-grid"><section className="panel"><div className="panel-header"><h3>Хуваарилагдсан ажилууд</h3><button className="secondary-button small">Өнөөдөр</button></div><div className="table-wrap"><table><thead><tr><th>Ажлын ID</th><th>Үйлчлүүлэгч</th><th>Төхөөрөмж</th><th>Асуудал</th><th>Цаг</th><th>Чухаллэл</th><th>Төлөв</th><th /></tr></thead><tbody>{apiJobs.map(j=>[`JOB-${j.id}`,j.customer_name,j.device_type,j.problem_description,j.appointment_time?new Date(j.appointment_time).toLocaleTimeString('mn-MN',{timeZone:'Asia/Ulaanbaatar',hour:'2-digit',minute:'2-digit'}):'Цаг хуваарилаагүй',j.priority,j.status]).map(j=><tr key={j[0]}><td><strong>{j[0]}</strong></td><td>{j[1]}</td><td>{j[2]}</td><td>{j[3]}</td><td>{j[4]}</td><td><PriorityBadge priority={j[5]}/></td><td>{j[6]}</td><td><button className="icon-button" onClick={()=>setModal(true)}><MoreHorizontal/></button></td></tr>)}</tbody></table></div></section><aside className="dashboard-side"><section className="panel compact-panel"><h3>Өдрийн хуваарь</h3><div className="schedule">{apiJobs.slice(0,4).map(job=><div key={job.id}><time>{job.appointment_time?new Date(job.appointment_time).toLocaleTimeString('mn-MN',{timeZone:'Asia/Ulaanbaatar',hour:'2-digit',minute:'2-digit'}):'Цаггүй'}</time><span><strong>JOB-{job.id}</strong><small>{job.device_type} · {job.status}</small></span></div>)}{apiJobs.length===0&&<p className="muted">Өнөөдөр хуваарилагдсан ажил алга.</p>}</div></section><section className="panel compact-panel"><h3>Сүүлийн үйл ажиллагаа</h3><ul className="activity-list">{apiJobs.slice(0,3).map(job=><li key={job.id}>{job.status==='Completed'?<CheckCircle2/>:<Wrench/>} JOB-{job.id}: {job.status}</li>)}{apiJobs.length===0&&<li><Bell/>Сүүлийн үйл ажиллагаа алга.</li>}</ul></section></aside></div>{modal&&<div className="modal-backdrop"><section className="modal job-modal" role="dialog" aria-modal="true"><div className="panel-header"><div><span className="eyebrow">Ажил JOB-240</span><h3>Засварын ажлын дэлгэрэнгүй</h3></div><button className="icon-button" onClick={()=>setModal(false)}><X/></button></div><div className="form-grid"><label>Device<input defaultValue="Dell Latitude 7440" /></label><label>Customer<input defaultValue="Enerel Munkh" /></label><label>Оношилгооны тэмдэглэл<textarea rows="3" defaultValue="Storage device failure. System cannot boot reliably." /></label><label>Засварын төлөв<select><option>In Diagnosis</option><option>Awaiting Parts</option><option>In Repair</option><option>Completed</option></select></label><label>Сэлбэг сонгох<select><option>SSD 512GB</option><option>DDR4 RAM 8GB</option><option>Laptop Battery</option></select></label><label>Ажлын үнэ<input defaultValue="35,000 ₮" /></label></div><div className="quote-summary"><span>Parts: 120,000 ₮</span><strong>Total: 155,000 ₮</strong></div><div className="button-row"><button className="secondary-button" onClick={()=>setModal(false)}>Төлөв шинэчлэх</button><button className="primary-button">Үнийн санал илгээх</button></div></section></div>}</AppLayout>
 }
@@ -305,15 +296,12 @@ function PriorityBadge({priority}){const normalized=priority.toLowerCase();const
 export function Inventory(){
  const [modal,setModal]=useState(false)
  const [apiParts,setApiParts]=useState([])
- const [inventoryLoading,setInventoryLoading]=useState(true)
- const [inventoryError,setInventoryError]=useState('')
+
  const [search,setSearch]=useState('')
  const [categoryFilter,setCategoryFilter]=useState('Бүх ангилал')
  const [statusFilter,setStatusFilter]=useState('Бүх нөөцийн төлөв')
  const refreshParts=async()=>{
-   setInventoryError('')
-   try{const response=await inventoryService.list({search:search||undefined,category:categoryFilter==='Бүх ангилал'?undefined:categoryFilter});setApiParts(response.data||[])}catch(error){setInventoryError(error.message||'Бараа материал ачаалагдаагүй')}
-   finally{setInventoryLoading(false)}
+   try{const response=await inventoryService.list({search:search||undefined,category:categoryFilter==='Бүх ангилал'?undefined:categoryFilter});setApiParts(response.data||[])}catch(error){setApiParts([])}
  }
  useEffect(()=>{refreshParts()},[search,categoryFilter])
  usePolling(refreshParts,15000)
@@ -326,7 +314,6 @@ export function ManagerDashboard(){
  const [dashboard,setDashboard]=useState(null)
  const [commonIssues,setCommonIssues]=useState([])
  const [locations,setLocations]=useState([])
- const [technicians,setTechnicians]=useState([])
  const [requestRows,setRequestRows]=useState([])
  const [repairTime,setRepairTime]=useState(null)
  const [satisfaction,setSatisfaction]=useState(null)
@@ -337,18 +324,17 @@ export function ManagerDashboard(){
  const refreshReports=async()=>{
    const params={period}
    if(period==='custom'){params.startDate=customStart;params.endDate=customEnd}
-   const [dashboardResponse,requestResponse,issueResponse,locationResponse,technicianResponse,repairTimeResponse,satisfactionResponse]=await Promise.all([
-     reportService.dashboard(params),reportService.requests(params),reportService.commonIssues(params),reportService.locations(params),reportService.technicians(params),reportService.repairTime(params),reportService.satisfaction(params)
+   const [dashboardResponse,requestResponse,issueResponse,locationResponse,repairTimeResponse,satisfactionResponse]=await Promise.all([
+     reportService.dashboard(params),reportService.requests(params),reportService.commonIssues(params),reportService.locations(params),reportService.repairTime(params),reportService.satisfaction(params)
    ])
    setDashboard(dashboardResponse.data||null)
    setRequestRows(requestResponse.data||[])
    setCommonIssues(issueResponse.data||[])
    setLocations(locationResponse.data||[])
-   setTechnicians(technicianResponse.data||[])
    setRepairTime(repairTimeResponse.data||null)
    setSatisfaction(satisfactionResponse.data||null)
  }
- useEffect(()=>{refreshReports().catch(()=>{setDashboard(null);setRequestRows([]);setCommonIssues([]);setLocations([]);setTechnicians([])})},[period,customStart,customEnd])
+ useEffect(()=>{refreshReports().catch(()=>{setDashboard(null);setRequestRows([]);setCommonIssues([]);setLocations([])})},[period,customStart,customEnd])
  usePolling(refreshReports,15000)
 
  const requestData=requestRows.map(row=>({month:row.date,value:row.count}))
