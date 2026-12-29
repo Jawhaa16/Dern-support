@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { notificationService } from '../services/notificationService.js'
+import usePolling from '../services/usePolling.js'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import {
@@ -42,9 +44,21 @@ export function Logo({ compact = false }) {
 export function AppLayout({ title, role = 'customer', children }) {
   const [open, setOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [notificationOpen, setNotificationOpen] = useState(false)
+  const [notifications, setNotifications] = useState([])
+  const [unreadCount, setUnreadCount] = useState(0)
   const navigate = useNavigate()
   const { user, logout } = useAuth()
   const links = navByRole[role]
+  const refreshNotifications = async () => {
+    try {
+      const response = await notificationService.list()
+      setNotifications(response.data?.notifications || [])
+      setUnreadCount(response.data?.unread || 0)
+    } catch (_) {}
+  }
+  useEffect(() => { refreshNotifications() }, [])
+  usePolling(refreshNotifications, 15000)
 
   return (
     <div className="app-shell">
@@ -67,7 +81,10 @@ export function AppLayout({ title, role = 'customer', children }) {
             <h1>{title}</h1>
           </div>
           <div className="top-actions">
-            <button className="icon-button notification-button" aria-label="Мэдэгдэл"><Bell /><span /></button>
+            <div className="notification-wrap">
+              <button className="icon-button notification-button" aria-label="Мэдэгдэл" aria-expanded={notificationOpen} onClick={() => setNotificationOpen(!notificationOpen)}><Bell />{unreadCount > 0 && <span>{unreadCount}</span>}</button>
+              {notificationOpen && <div className="notification-menu"><div className="notification-menu-header"><strong>Мэдэгдэл</strong><button className="text-button" onClick={async()=>{await notificationService.readAll();await refreshNotifications()}}>Бүгдийг уншсан</button></div>{notifications.length ? notifications.map(item => <button className="notification-item" key={item.id} onClick={async()=>{await notificationService.read(item.id);await refreshNotifications();}}><span className={item.is_read?'':'unread'}><strong>{item.title}</strong><small>{item.message}</small></span></button>) : <p className="empty-notification">Мэдэгдэл алга.</p>}</div>}
+            </div>
             <div className="profile-wrap">
               <button className="profile-button" onClick={() => setProfileOpen(!profileOpen)} aria-expanded={profileOpen}>
                 <span className="avatar">{(user?.fullName || 'User').split(' ').map(part => part[0]).join('').slice(0,2).toUpperCase()}</span><span className="profile-name">{user?.fullName || 'User'}</span><ChevronDown size={17} />

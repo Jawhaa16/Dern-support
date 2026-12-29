@@ -18,7 +18,12 @@ app.use(cors({ origin: [clientUrl], credentials: true }));
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 
-app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false }));
+app.use('/api/auth', rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: !process.env.NODE_ENV || process.env.NODE_ENV === 'development' ? 300 : 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false
+}));
 app.use((req, res, next) => {
   const unsafe = ['POST','PUT','PATCH','DELETE'].includes(req.method);
   if (!unsafe) return next();

@@ -21,6 +21,7 @@
 | V2-B04 | Health | `curl http://localhost:5000/api/health` | Live server | SQLite connected=true | Тэнцсэн | HTTP JSON |
 | V2-B05 | UT01 score | `npm --prefix server test` | Node unit test | urgency 3 ×4 + impact 2×3 + waiting 7 capped 5 =23 | Тэнцсэн | v2.test.js |
 | V2-B06 | UT04 stock | `npm --prefix server test` | Node unit test | 10-3=7; exact minimum=normal; below minimum=low; reserved=physical=fully reserved; 0=out | Тэнцсэн | v2.test.js |
+| V2-B07-R | Customer repair tracking browser | Live browser `/customer/repairs` | Customer login, request table, selected request detail, history, and empty quote state rendered without page error | Тэнцсэн | Playwright browser result |
 | V2-B07 | Support request browser | Browser customer login | Live browser | POST `/api/requests` 201, POST `/api/appointments` 201, redirect `/customer/repairs`, DS-1309 listed | Тэнцсэн | Browser network/result; DB query |
 | V2-B08 | Live SQLite record | SQLite query | Live DB | DS-1309 Lenovo/ThinkPad/Live check, Pending appointment | Тэнцсэн | Database row |
 | V2-B09 | Technician live page | Browser login technician | Live browser | `/technician/dashboard` live 6 jobs/3 in progress/3 completed and 6 API rows | Тэнцсэн | Browser snapshot |
