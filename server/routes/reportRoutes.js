@@ -23,9 +23,14 @@ router.get('/dashboard',(req,res)=>{const d=dateFilter(req.query,'j.created_at')
   const jobsCount=count('SELECT COUNT(*) total FROM jobs');
   const completedJobs=count("SELECT COUNT(*) total FROM jobs WHERE status='Completed'");
   const satisfaction=db.prepare('SELECT COUNT(*) total FROM feedback').get().total;const satisfied=db.prepare('SELECT COUNT(*) total FROM feedback WHERE rating>=4').get().total;
-  const lowStock=db.prepare('SELECT COUNT(*) total FROM parts p WHERE p.is_active=1 AND (p.physical_stock-(SELECT COALESCE(SUM(quantity),0) FROM job_parts jp WHERE jp.part_id=p.id AND jp.status=\'reserved\'))<=p.minimum_stock').get().total;
+  const lowStock=db.prepare('SELECT COUNT(*) total FROM parts p WHERE p.is_active=1 AND (p.physical_stock-(SELECT COALESCE(SUM(quantity),0) FROM job_parts jp WHERE jp.part_id=p.id AND jp.status=\'reserved\'))>0 AND (p.physical_stock-(SELECT COALESCE(SUM(quantity),0) FROM job_parts jp WHERE jp.part_id=p.id AND jp.status=\'reserved\'))<p.minimum_stock').get().total;
+  const statusData=db.prepare("SELECT status name,COUNT(*) value FROM support_requests GROUP BY status ORDER BY value DESC").all();
   const approvedValue=db.prepare("SELECT COALESCE(SUM(total_amount),0) total FROM quotes WHERE status='Approved'").get().total;
-  res.json({success:true,data:{totalSupportRequests:totalRequests,activeRepairs:active,completedRepairs:completed,pendingRepairs:pending,cancelledRepairs:cancelled,totalJobs:jobsCount,completedJobs,customerSatisfaction:satisfaction?satisfied/satisfaction*100:0,lowStockItems:lowStock,totalApprovedQuotationValue:approvedValue}})
+  const completedJobsWithTime=db.prepare("SELECT started_at,completed_at FROM jobs WHERE status='Completed' AND started_at IS NOT NULL AND completed_at IS NOT NULL").all();
+  const repairDurations=completedJobsWithTime.map(row=>Math.max(0,(new Date(row.completed_at)-new Date(row.started_at))/86400000));
+  const averageRepairTime=repairDurations.length?repairDurations.reduce((sum,value)=>sum+value,0)/repairDurations.length:0;
+  const satisfactionDistribution=db.prepare('SELECT rating,COUNT(*) value FROM feedback GROUP BY rating ORDER BY rating').all();
+  res.json({success:true,data:{totalSupportRequests:totalRequests,activeRepairs:active,completedRepairs:completed,pendingRepairs:pending,cancelledRepairs:cancelled,totalJobs:jobsCount,completedJobs,customerSatisfaction:satisfaction?satisfied/satisfaction*100:0,lowStockItems:lowStock,totalApprovedQuotationValue:approvedValue,statusDistribution:statusData,averageRepairTime,customerSatisfactionDistribution:satisfactionDistribution}})
 });
 router.get('/requests',(req,res)=>{const d=dateFilter(req.query);const rows=db.prepare(`SELECT strftime('%Y-%m-%d',created_at) date,COUNT(*) count FROM support_requests WHERE ${d.where} GROUP BY date ORDER BY date`).all(...d.params);res.json({success:true,data:rows})});
 router.get('/common-issues',(req,res)=>{const d=dateFilter(req.query);const rows=db.prepare(`SELECT problem_category name,COUNT(*) value FROM support_requests WHERE ${d.where} GROUP BY problem_category ORDER BY value DESC`).all(...d.params);res.json({success:true,data:rows})});

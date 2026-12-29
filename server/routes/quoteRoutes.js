@@ -65,7 +65,12 @@ router.post('/:id/approve',(req,res,next)=>{
     }
     const latest=db.prepare('SELECT id FROM quotes WHERE job_id=? ORDER BY version_number DESC LIMIT 1').get(quote.job_id);if(latest.id!==quote.id)return res.status(409).json({success:false,message:'This quotation is outdated'});
     const approve=db.transaction(()=>{
-      const items=db.prepare('SELECT * FROM quote_items WHERE quote_id=?').all(quote.id);for(const item of items){const reserved=db.prepare("SELECT COALESCE(SUM(quantity),0) total FROM job_parts WHERE part_id=? AND status='reserved'").get(item.part_id).total;const part=db.prepare('SELECT physical_stock FROM parts WHERE id=?').get(item.part_id);if(reserved+item.quantity>part.physical_stock)throw Object.assign(new Error(`Not enough stock for ${item.description}`),{status:409});}
+      const items=db.prepare('SELECT * FROM quote_items WHERE quote_id=?').all(quote.id);
+      for(const item of items){
+        const alreadyReserved=db.prepare("SELECT id FROM job_parts WHERE quote_item_id=? AND status IN ('reserved','used')").get(item.id);
+        if(alreadyReserved) throw Object.assign(new Error('This quotation has already reserved its spare parts'),{status:409});
+      }
+for(const item of items){const reserved=db.prepare("SELECT COALESCE(SUM(quantity),0) total FROM job_parts WHERE part_id=? AND status='reserved'").get(item.part_id).total;const part=db.prepare('SELECT physical_stock FROM parts WHERE id=?').get(item.part_id);if(reserved+item.quantity>part.physical_stock)throw Object.assign(new Error(`Not enough stock for ${item.description}`),{status:409});}
       db.prepare("UPDATE quotes SET status='Approved',decided_at=datetime('now') WHERE id=?").run(quote.id);
       for(const item of items){const qi=item.id;const jp=db.prepare(`INSERT INTO job_parts(job_id,part_id,quote_item_id,quantity,status,reserved_at) VALUES (?,?,?,?,?,datetime('now'))`).run(quote.job_id,item.part_id,qi,item.quantity,'reserved').lastInsertRowid;db.prepare(`INSERT INTO stock_movements(part_id,job_id,movement_type,quantity,reason,performed_by) VALUES (?,?,?,?,?,?)`).run(item.part_id,quote.job_id,'reserve',item.quantity,'Reserved after quotation approval',req.user.id)}
       db.prepare("UPDATE jobs SET status='Awaiting Approval',updated_at=datetime('now') WHERE id=?").run(quote.job_id);
