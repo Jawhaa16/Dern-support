@@ -11,6 +11,7 @@
     "dev": "nodemon server.js",
     "db:init": "node -e \"require('./config/db').db.close()\"",
     "db:seed": "node scripts/seed.js",
+    "db:migrate:v2": "node scripts/migrate-v2.js",
     "test": "node --test tests/*.test.js"
   },
   "keywords": [],
